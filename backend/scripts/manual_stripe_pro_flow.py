@@ -25,8 +25,31 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, Optional
 
+import shutil
+
 import requests
 import stripe
+
+
+def _validate_cli_path(path: str) -> str:
+    """Validate that the CLI path points to an existing executable.
+
+    Args:
+        path: CLI binary path or name.
+
+    Returns:
+        Resolved absolute path.
+
+    Raises:
+        RuntimeError: If the binary cannot be found.
+    """
+    resolved = shutil.which(path)
+    if resolved is None:
+        raise RuntimeError(
+            f"Stripe CLI binary not found: {path!r}. "
+            "Set STRIPE_CLI_BIN to the absolute path of the stripe CLI."
+        )
+    return resolved
 
 
 def log_step(title: str) -> None:
@@ -50,7 +73,7 @@ def log_error(message: str) -> None:
 # -------------------------
 
 API_BASE = os.environ.get("AIRWEAVE_API_URL", "http://localhost:8001")
-STRIPE_CLI = os.environ.get("STRIPE_CLI_BIN", "stripe")
+STRIPE_CLI = _validate_cli_path(os.environ.get("STRIPE_CLI_BIN", "stripe"))
 
 
 @dataclass
@@ -222,12 +245,20 @@ async def db_snapshot(org_id: str, at_iso: Optional[str] = None) -> Dict[str, An
     os.environ.setdefault("POSTGRES_HOST", "localhost")
     os.environ.setdefault("POSTGRES_PORT", "5432")
     os.environ.setdefault("POSTGRES_USER", "airweave")
-    os.environ.setdefault("POSTGRES_PASSWORD", "airweave1234!")
+    if "POSTGRES_PASSWORD" not in os.environ:
+        raise RuntimeError(
+            "POSTGRES_PASSWORD environment variable must be set explicitly. "
+            "Do not use hardcoded credentials."
+        )
     os.environ.setdefault("POSTGRES_DB", "airweave")
     # App bootstrap requirements for settings
     os.environ.setdefault("FIRST_SUPERUSER", "admin@example.com")
     os.environ.setdefault("FIRST_SUPERUSER_PASSWORD", "admin")
-    os.environ.setdefault("ENCRYPTION_KEY", "44OLJ/s4OjYSyzVk9FtOk6033GrFS4Q4KWBdEstPrgU=")
+    if "ENCRYPTION_KEY" not in os.environ:
+        raise RuntimeError(
+            "ENCRYPTION_KEY environment variable must be set explicitly. "
+            "Do not use hardcoded credentials."
+        )
 
     # Ensure backend/ is on sys.path so `airweave` package resolves when running from repo root
     backend_dir = Path(__file__).resolve().parents[1]

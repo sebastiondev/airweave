@@ -417,7 +417,9 @@ async def list_all_organizations(
 
     # Apply search filter
     if search:
-        query = query.where(Organization.name.ilike(f"%{search}%"))
+        # Escape LIKE wildcards to prevent pattern-based injection (CWE-89)
+        escaped_search = search.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+        query = query.where(Organization.name.ilike(f"%{escaped_search}%", escape="\\"))
 
     # Apply sorting (is_member sorting handled client-side)
     sort_column = _get_sort_column(sort_by, subqueries)
